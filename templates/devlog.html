@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="section-eyebrow">Engineering Journal</div>
+    <h1>開發與學習日誌</h1>
+    <p>寫給自己回顧、也開放交流的工程筆記：記錄系統架構決策、除錯排查過程與設計模式實戰。</p>
+  </div>
+</section>
+
+<section class="section" style="padding-top: 0;">
+  <div class="container">
+    {% if all_tags %}
+    <div class="filter-bar" role="group" aria-label="依主題篩選">
+      <button class="filter-chip active" type="button" data-filter="all">全部 ({{ devlogs|length }})</button>
+      {% for tag in all_tags %}
+      <button class="filter-chip" type="button" data-filter="{{ tag }}">{{ tag }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="devlog-list">
+      {% for post in devlogs %}
+      <article class="devlog-item" data-tags="{{ post.tags|join('|') }}">
+        <div class="devlog-meta">
+          <span>{{ post.date }}</span>
+          <span>·</span>
+          <span>約 {{ post.reading_minutes }} 分鐘閱讀</span>
+        </div>
+        <h3><a href="{{ post.url }}">{{ post.title }}</a></h3>
+        <p>{{ post.summary }}</p>
+        <div class="tag-list" style="margin-bottom: 0;">
+          {% for t in post.tags %}
+          <span class="tag">{{ t }}</span>
+          {% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

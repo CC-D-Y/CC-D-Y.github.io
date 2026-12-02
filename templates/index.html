@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+  <div class="container">
+    <div class="hero-badge">
+      <span class="hero-badge-dot" aria-hidden="true"></span>
+      <span>持續建造與記錄中 · Python / AI Systems / Bioinformatics</span>
+    </div>
+    <h1>
+      嗨，我是 <span class="accent-text">C.C.</span><br />
+      把想法做成真的能用的工具。
+    </h1>
+    <p class="hero-lead">
+      具備生物資訊與深度學習研究背景，專注於 Python 後端開發、本機 LLM AI 應用與資料分析。
+      這裡收錄我的代表作品，以及每次從設計、除錯到上線的真實開發筆記。
+    </p>
+    <div class="hero-cta">
+      <a href="/projects/" class="btn btn-primary">瀏覽精選作品 →</a>
+      <a href="/devlog/" class="btn btn-secondary">閱讀開發日誌</a>
+      <a href="{{ site.github }}" target="_blank" rel="noopener" class="btn btn-secondary">GitHub</a>
+    </div>
+
+    <div class="skill-strip" aria-label="核心技術棧">
+      <span class="skill-pill">Python</span>
+      <span class="skill-pill">Ollama / Local LLM</span>
+      <span class="skill-pill">FastAPI</span>
+      <span class="skill-pill">TensorFlow / Keras</span>
+      <span class="skill-pill">LINE &amp; Discord Bot</span>
+      <span class="skill-pill">SQLite</span>
+      <span class="skill-pill">pytest</span>
+      <span class="skill-pill">Bioinformatics</span>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">Featured Projects</div>
+        <h2 class="section-title">精選作品</h2>
+        <p class="section-desc">從生物資訊演算法研究到日常可用的本機 AI 助理系統</p>
+      </div>
+      <a href="/projects/" class="section-more">查看全部作品 →</a>
+    </div>
+
+    <div class="card-grid {% if featured_projects|length % 2 == 1 %}has-flagship{% endif %}">
+      {% for p in featured_projects %}
+      <article class="project-card">
+        <div class="card-meta-top">
+          <span class="card-category">{{ p.category or "Project" }}</span>
+          {% if p.highlight %}
+          <span class="card-highlight">{{ p.highlight }}</span>
+          {% endif %}
+        </div>
+        <h3><a href="{{ p.url }}">{{ p.title }}</a></h3>
+        <p class="card-summary">{{ p.summary }}</p>
+        <div class="tag-list">
+          {% for t in p.tags[:5] %}
+          <span class="tag">{{ t }}</span>
+          {% endfor %}
+        </div>
+        <div class="card-footer">
+          <a href="{{ p.url }}" class="card-read-link">閱讀案例 →</a>
+          <span class="card-date">{{ p.date }}</span>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">Dev Log &amp; Notes</div>
+        <h2 class="section-title">最新開發日誌</h2>
+        <p class="section-desc">記錄系統為什麼這樣設計、實戰踩過哪些坑，讓每個功能都不再是黑箱</p>
+      </div>
+      <a href="/devlog/" class="section-more">全部日誌 →</a>
+    </div>
+
+    <div class="devlog-list">
+      {% for post in recent_devlogs %}
+      <article class="devlog-item">
+        <div class="devlog-meta">
+          <span>{{ post.date }}</span>
+          <span>·</span>
+          <span>約 {{ post.reading_minutes }} 分鐘閱讀</span>
+        </div>
+        <h3><a href="{{ post.url }}">{{ post.title }}</a></h3>
+        <p>{{ post.summary }}</p>
+        <div class="tag-list" style="margin-bottom: 0;">
+          {% for t in post.tags %}
+          <span class="tag">{{ t }}</span>
+          {% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

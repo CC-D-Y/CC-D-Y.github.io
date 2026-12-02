@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+  <div class="article-layout {% if not entry.toc_html %}no-toc{% endif %}">
+    <article>
+      <a href="/{{ entry.section }}/" class="back-link">
+        ← 返回{% if entry.section == 'projects' %}作品集{% else %}開發日誌{% endif %}
+      </a>
+
+      <header class="article-header">
+        <div class="card-meta-top" style="justify-content: flex-start; margin-bottom: 8px;">
+          <span class="card-category">{{ entry.category or ("作品案例" if entry.section == "projects" else "開發日誌") }}</span>
+          {% if entry.highlight %}
+          <span class="card-highlight">{{ entry.highlight }}</span>
+          {% endif %}
+        </div>
+
+        <h1>{{ entry.title }}</h1>
+
+        {% if entry.summary %}
+        <p class="article-summary">{{ entry.summary }}</p>
+        {% endif %}
+
+        <div class="article-meta-row">
+          <span>📅 {{ entry.date }}</span>
+          <span>⏱ 約 {{ entry.reading_minutes }} 分鐘閱讀</span>
+          {% if entry.role %}
+          <span>👤 {{ entry.role }}</span>
+          {% endif %}
+        </div>
+
+        <div class="tag-list" style="margin-bottom: 0;">
+          {% for t in entry.tags %}
+          <span class="tag">{{ t }}</span>
+          {% endfor %}
+        </div>
+
+        {% if entry.github or entry.demo_link %}
+        <div class="article-links">
+          {% if entry.github %}
+          <a href="{{ entry.github }}" target="_blank" rel="noopener" class="btn btn-primary" style="padding: 8px 15px; font-size: 0.88rem;">
+            查看 GitHub 原始碼 ↗
+          </a>
+          {% endif %}
+          {% if entry.demo_link %}
+          <a href="{{ entry.demo_link }}" target="_blank" rel="noopener" class="btn btn-secondary" style="padding: 8px 15px; font-size: 0.88rem;">
+            {{ entry.demo_label or "相關連結" }} ↗
+          </a>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        {% if entry.metrics %}
+        <div class="metrics-grid">
+          {% for m in entry.metrics %}
+          <div class="metric-box">
+            <div class="metric-label">{{ m.label }}</div>
+            <div class="metric-value">{{ m.value }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </header>
+
+      <div class="prose">
+        {{ entry.html_content | safe }}
+      </div>
+
+      {% if prev_entry or next_entry %}
+      <nav class="post-nav" aria-label="上下篇導覽">
+        {% if prev_entry %}
+        <a href="{{ prev_entry.url }}" class="post-nav-card">
+          <span class="post-nav-label">← 上一篇</span>
+          <span class="post-nav-title">{{ prev_entry.title }}</span>
+        </a>
+        {% else %}
+        <div></div>
+        {% endif %}
+
+        {% if next_entry %}
+        <a href="{{ next_entry.url }}" class="post-nav-card" style="text-align: right;">
+          <span class="post-nav-label">下一篇 →</span>
+          <span class="post-nav-title">{{ next_entry.title }}</span>
+        </a>
+        {% endif %}
+      </nav>
+      {% endif %}
+    </article>
+
+    {% if entry.toc_html %}
+    <aside class="toc-sidebar" aria-label="文章目錄">
+      <div class="toc-title">On This Page</div>
+      {{ entry.toc_html | safe }}
+    </aside>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

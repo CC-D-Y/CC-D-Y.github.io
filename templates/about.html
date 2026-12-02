@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="section-eyebrow">About</div>
+    <h1>關於 C.C.</h1>
+    <p>從生物資訊研究起步，一路把深度學習、資料處理與 API 開發延伸到真正可日常使用的 AI 系統工程。</p>
+  </div>
+</section>
+
+<div class="container">
+  <div class="about-grid">
+    <div style="display: flex; flex-direction: column; gap: 22px;">
+      <div class="about-card">
+        <h2>我的開發理念</h2>
+        <p style="color: var(--text-secondary); margin-top: 0;">
+          我喜歡把腦中的點子一步步做成<strong>真正每天用得到的工具</strong>——不只是跑通 Demo，更在意架構是否乾淨、安全邊界有沒有守住、以及長期維護起來會不會變成黑箱。
+        </p>
+        <p style="color: var(--text-secondary); margin-bottom: 0;">
+          因此這個網站同時收錄了我的<strong>精選作品集（{{ project_count }} 件）</strong>與<strong>開發學習日誌（{{ devlog_count }} 篇）</strong>，記錄每一個決策背後的考量與真實除錯經驗。
+        </p>
+      </div>
+
+      <div class="about-card">
+        <h2>技術演進歷程</h2>
+        <ul class="timeline">
+          <li>
+            <div class="timeline-date">2026</div>
+            <div class="timeline-title">本機多平台 AI 助理系統工程（Local AI Assistant V2）</div>
+            <p class="timeline-desc">將前代單檔原型重構為跨平台模組化系統，整合 LINE / Discord / Telegram、工具呼叫迴圈、三層權限與群組隔離、文件重點整理、排程推播與 22 項 pytest 自動化測試。</p>
+          </li>
+          <li>
+            <div class="timeline-date">2025</div>
+            <div class="timeline-title">本機 Ollama Discord AI 聊天機器人（V1 原型）</div>
+            <p class="timeline-desc">實作 Ollama 串流 3 秒節流回覆、asyncio 背景非同步長短期記憶壓縮、Pillow 圖片壓縮多模態看圖與跨日三軌日誌歸檔。</p>
+          </li>
+          <li>
+            <div class="timeline-date">碩士研究</div>
+            <div class="timeline-title">深度學習預測 miRNA 轉錄起始點（CnnTss）</div>
+            <p class="timeline-desc">於國立中興大學完成碩士論文，整合 10 物種基因體序列並以 Inception 架構 CNN 訓練預測模型，在獨立驗證集達到 AUC 0.9456。</p>
+          </li>
+          <li>
+            <div class="timeline-date">Side Project</div>
+            <div class="timeline-title">PUBG 戰績查詢 Discord Bot</div>
+            <p class="timeline-desc">串接遊戲官方 API 與 discord.py，設計本地 ID 快取層減少 50% API 請求次數以克服免費版每分鐘 10 次限流。</p>
+          </li>
+          <li>
+            <div class="timeline-date">大專生研究計畫</div>
+            <div class="timeline-title">人類連鎖錯義突變與蛋白質 3D 結構分析</div>
+            <p class="timeline-desc">科技部大專生專題，結合 1000 Genomes、UCSC 與 1,834 筆 PDB 蛋白質結構，分析 5 Å 內原子對空間相關性。</p>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 22px;">
+      <div class="about-card">
+        <h2>技能樹</h2>
+        <div class="skill-group">
+          <div class="skill-group-title">語言與後端</div>
+          <div class="tag-list" style="margin-bottom: 0;">
+            <span class="tag">Python</span>
+            <span class="tag">FastAPI</span>
+            <span class="tag">asyncio</span>
+            <span class="tag">SQLite</span>
+            <span class="tag">REST API</span>
+            <span class="tag">MATLAB</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <div class="skill-group-title">AI 與深度學習</div>
+          <div class="tag-list" style="margin-bottom: 0;">
+            <span class="tag">Ollama / Local LLM</span>
+            <span class="tag">Tool Calling</span>
+            <span class="tag">Multimodal Vision</span>
+            <span class="tag">TensorFlow / Keras</span>
+            <span class="tag">CNN / Inception</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <div class="skill-group-title">平台整合與工程化</div>
+          <div class="tag-list" style="margin-bottom: 0;">
+            <span class="tag">LINE Messaging API</span>
+            <span class="tag">Discord Bot</span>
+            <span class="tag">Telegram Bot</span>
+            <span class="tag">pytest</span>
+            <span class="tag">GitHub Actions</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <div class="skill-group-title">生資與資料分析</div>
+          <div class="tag-list" style="margin-bottom: 0;">
+            <span class="tag">Bioinformatics</span>
+            <span class="tag">Ensembl / UCSC</span>
+            <span class="tag">PDB 3D Structure</span>
+            <span class="tag">1000 Genomes</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="about-card">
+        <h2>連結與聯絡</h2>
+        <p style="color: var(--text-secondary); font-size: 0.93rem; margin-top: 0;">
+          歡迎在 GitHub 查看開源程式碼，或透過 GitHub Profile 與我交流合作機會。
+        </p>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <a href="{{ site.github }}" target="_blank" rel="noopener" class="btn btn-primary" style="justify-content: center;">
+            GitHub (@CC-D-Y) ↗
+          </a>
+          <a href="{{ site.github }}/local-ai-assistant" target="_blank" rel="noopener" class="btn btn-secondary" style="justify-content: center;">
+            精選開源：local-ai-assistant ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

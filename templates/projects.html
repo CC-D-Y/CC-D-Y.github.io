@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="section-eyebrow">Portfolio</div>
+    <h1>精選作品集</h1>
+    <p>包含自架本機 AI 系統、深度學習生資研究、API 機器人與蛋白質 3D 結構分析。可點擊下方技術標籤快速篩選。</p>
+  </div>
+</section>
+
+<section class="section" style="padding-top: 0;">
+  <div class="container">
+    <div class="filter-bar" role="group" aria-label="依技術標籤篩選">
+      <button class="filter-chip active" type="button" data-filter="all">全部 ({{ projects|length }})</button>
+      {% for tag in all_tags %}
+      <button class="filter-chip" type="button" data-filter="{{ tag }}">{{ tag }}</button>
+      {% endfor %}
+    </div>
+
+    <div class="card-grid">
+      {% for p in projects %}
+      <article class="project-card" data-tags="{{ p.tags|join('|') }}">
+        <div class="card-meta-top">
+          <span class="card-category">{{ p.category or "Project" }}</span>
+          {% if p.highlight %}
+          <span class="card-highlight">{{ p.highlight }}</span>
+          {% endif %}
+        </div>
+        <h3><a href="{{ p.url }}">{{ p.title }}</a></h3>
+        <p class="card-summary">{{ p.summary }}</p>
+        <div class="tag-list">
+          {% for t in p.tags %}
+          <span class="tag">{{ t }}</span>
+          {% endfor %}
+        </div>
+        <div class="card-footer">
+          <a href="{{ p.url }}" class="card-read-link">閱讀完整案例 →</a>
+          <span class="card-date">{{ p.date }}</span>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
