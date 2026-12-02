@@ -68,30 +68,55 @@
 
   <script src="/static/app.js"></script>
   <script type="module">
-    const diagrams = document.querySelectorAll(".mermaid");
+    const diagrams = Array.from(document.querySelectorAll(".mermaid"));
     if (diagrams.length > 0) {
-      const { default: mermaid } = await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs");
-      const isLight = document.documentElement.getAttribute("data-theme") === "light";
-      mermaid.initialize({
-        startOnLoad: true,
-        theme: isLight ? "neutral" : "dark",
-        themeVariables: isLight
-          ? {
-              primaryColor: "#fff4ec",
-              primaryTextColor: "#231e1b",
-              primaryBorderColor: "#c86d3b",
-              lineColor: "#9c6b4d",
-              secondaryColor: "#f3ece2",
-            }
-          : {
-              primaryColor: "#261f1b",
-              primaryTextColor: "#f3ede6",
-              primaryBorderColor: "#f4a97a",
-              lineColor: "#c89d82",
-              secondaryColor: "#1c1917",
-              tertiaryColor: "#181513",
-            },
+      diagrams.forEach((el) => {
+        el.dataset.mermaidSrc = el.textContent.trim();
       });
+      const { default: mermaid } = await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs");
+
+      async function renderMermaid() {
+        const isLight = document.documentElement.getAttribute("data-theme") === "light";
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: "loose",
+          theme: isLight ? "base" : "base",
+          themeVariables: isLight
+            ? {
+                background: "#ffffff",
+                primaryColor: "#fff3ea",
+                primaryTextColor: "#231e1b",
+                primaryBorderColor: "#c86d3b",
+                lineColor: "#9c6b4d",
+                secondaryColor: "#f3ece2",
+                tertiaryColor: "#faf6f0",
+                fontFamily: "Inter, Noto Sans TC, sans-serif",
+              }
+            : {
+                background: "#1c1917",
+                primaryColor: "#28221e",
+                primaryTextColor: "#f3ede6",
+                primaryBorderColor: "#f4a97a",
+                lineColor: "#d19b7a",
+                secondaryColor: "#221d1a",
+                tertiaryColor: "#181513",
+                fontFamily: "Inter, Noto Sans TC, sans-serif",
+              },
+        });
+        for (const el of diagrams) {
+          el.removeAttribute("data-processed");
+          el.textContent = el.dataset.mermaidSrc;
+        }
+        await mermaid.run({ nodes: diagrams });
+      }
+
+      await renderMermaid();
+      const toggleBtn = document.getElementById("theme-toggle");
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", () => {
+          setTimeout(() => renderMermaid(), 20);
+        });
+      }
     }
   </script>
 </body>

@@ -86,15 +86,43 @@ def parse_frontmatter(raw_text: str) -> tuple[dict[str, Any], str]:
     return {}, text
 
 
-def convert_mermaid_blocks(md_text: str) -> str:
-    """將 ```mermaid 區塊轉成前端 Mermaid.js 可直接渲染的 <div class="mermaid">。"""
-    pattern = re.compile(r"```mermaid\s*\n(.*?)\n```", re.DOTALL)
+def extract_mermaid_blocks(md_text: str) -> tuple[str, dict[str, str]]:
+    """先抽離 ```mermaid 區塊，避免 Markdown 解析器動到箭頭與換行。"""
+    pattern = re.compile(r"```mermaid\s*\r?\n(.*?)\r?\n```", re.DOTALL)
+    placeholders: dict[str, str] = {}
 
     def _replace(match: re.Match[str]) -> str:
-        diagram_code = html.escape(match.group(1).strip())
-        return f'\n<div class="mermaid-wrap"><div class="mermaid">\n{diagram_code}\n</div></div>\n'
+        token = f"MERMAID_PLACEHOLDER_{len(placeholders)}"
+        placeholders[token] = match.group(1).strip()
+        return f"\n\n<p>{token}</p>\n\n"
 
-    return pattern.sub(_replace, md_text)
+    return pattern.sub(_replace, md_text), placeholders
+
+
+def ensure_blank_line_before_lists(md_text: str) -> str:
+    """確保清單項目（- / * / 1.）緊接在一般段落後時自動補上空行，讓 Python-Markdown 正確轉成清單。"""
+    lines = md_text.splitlines()
+    out: list[str] = []
+    in_fence = False
+    list_re = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        if (
+            not in_fence
+            and out
+            and list_re.match(line)
+            and out[-1].strip() != ""
+            and not list_re.match(out[-1])
+            and not out[-1].lstrip().startswith(("#", ">", "|", "<"))
+        ):
+            out.append("")
+        out.append(line)
+    return "\n".join(out)
 
 
 def estimate_reading_minutes(text: str) -> int:
@@ -107,7 +135,8 @@ def estimate_reading_minutes(text: str) -> int:
 
 def render_markdown(md_text: str) -> tuple[str, str]:
     """把 Markdown 轉為 HTML 與側邊目錄（TOC）。"""
-    prepped = convert_mermaid_blocks(md_text)
+    prepped, mermaid_map = extract_mermaid_blocks(md_text)
+    prepped = ensure_blank_line_before_lists(prepped)
     md = markdown.Markdown(
         extensions=[
             "fenced_code",
@@ -131,6 +160,10 @@ def render_markdown(md_text: str) -> tuple[str, str]:
         },
     )
     html_out = md.convert(prepped)
+    for token, diagram_code in mermaid_map.items():
+        escaped = html.escape(diagram_code)
+        block_html = f'<div class="mermaid-wrap"><pre class="mermaid">{escaped}</pre></div>'
+        html_out = html_out.replace(f"<p>{token}</p>", block_html)
     toc_out = getattr(md, "toc", "")
     # 如果沒有任何標題就不顯示空目錄
     if "<li>" not in toc_out:

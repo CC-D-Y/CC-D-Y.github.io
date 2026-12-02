@@ -896,6 +896,20 @@ main {
   text-align: center;
 }
 
+.prose pre.mermaid {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent !important;
+  display: flex;
+  justify-content: center;
+}
+
+.mermaid-wrap svg {
+  max-width: 100%;
+  height: auto;
+}
+
 /* ---------- Sticky TOC Sidebar ---------- */
 .toc-sidebar {
   position: sticky;
