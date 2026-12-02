@@ -1,9 +1,9 @@
 ---
-title: "從零打造本機 AI 助理：系統架構、設計思維與 8 個實戰踩坑紀錄"
+title: "從零打造本機 AI 助理：系統架構、設計思維與 12 個實戰踩坑紀錄"
 slug: "local-ai-assistant-architecture"
-date: "2026-12-02"
+date: "2026-12-03"
 category: "架構與開發日誌"
-summary: "完整拆解 Local AI Assistant 從 v0.1 到 v0.6 的演進過程：為什麼採用 Adapter + DI + ReAct 架構、如何在程式碼層級做到管理員／訪客／群組三層安全隔離，以及實戰中踩過的 8 個經典除錯經驗。"
+summary: "完整拆解 Local AI Assistant 的架構演進：Adapter + DI + ReAct 護欄設計、訪客／群組產檔與單次提醒的安全隔離、閒置 AI 潤飾排程，以及實戰中踩過的 12 個經典除錯經驗。"
 tags:
   - Architecture
   - Python
@@ -45,40 +45,42 @@ flowchart TD
 | `agent.py` | 核心大腦 | 對話排隊鎖、斜線指令、ReAct 工具呼叫迴圈、權限與輸出後處理 |
 | `ollama_client.py` | 模型客戶端 | 非同步呼叫本機 Ollama `/api/chat`，處理逾時與相容降級 |
 | `memory.py` | 資料庫層 | 操作 SQLite：對話歷史、長期記憶、KV 設定與排程任務 |
-| `scheduler.py` | 鬧鐘管家 | 用 `APScheduler` 管理一次性／每日／Cron 推播 |
-| `archive.py` | 歸檔員 | 按平台／使用者／群組與日期（`YYYY-MM-DD.log`）靜默留存紀錄 |
+| `scheduler.py` | 鬧鐘管家 | 用 `APScheduler` 管理單次／週期推播、閒置 AI 潤飾與 `scheduled_reminders.log` 對帳 |
+| `temp_links.py` | 限時連結室 | 產生隨機 Token 支援 5 分鐘多次下載／線上閱讀，防通訊軟體預覽爬蟲扣次 |
+| `archive.py` | 歸檔員 | 按平台／使用者／群組與日期（`YYYY-MM-DD.log`）靜默留存紀錄與多媒體 |
 | `doc_reader.py` | 文件解析器 | 獨立純模組：將 PDF / Word / Excel / TXT 抽成乾淨文字 |
 | `tools/__init__.py` | 工具註冊中心 | 生成 Ollama JSON Schema、解析參數、雙重驗證管理員權限 |
 | `adapters/*.py` | 平台轉接頭 | 統一 LINE / Discord / Telegram / CLI 介面，與核心邏輯解耦 |
 
 ---
 
-## 二、核心設計思維拆解（從 v0.1 到 v0.6）
+## 二、核心設計思維拆解（架構與護欄演進）
 
 ### 1. 轉接器模式（Adapter）＋ 依賴注入（DI）
-LINE、Discord、Telegram 三個平台的 SDK 寫法截然不同。我把平台差異全部封裝在 `adapters/` 底下，核心 `AssistantAgent` 只認抽象介面。同時在 `app.py` 透過建構子把 `OllamaClient`、`MemoryStore`、`ToolRegistry` 注入進去——這讓我在 `tests/` 裡只要換成 `FakeOllama`，就能在**不開 GPU、不連網**的情況下 1 秒跑完 22 個自動化測試。
+LINE、Discord、Telegram 三個平台的 SDK 寫法截然不同。我把平台差異全部封裝在 `adapters/` 底下，核心 `AssistantAgent` 只認抽象介面。同時在 `app.py` 透過建構子把 `OllamaClient`、`MemoryStore`、`ToolRegistry` 注入進去——這讓我在 `tests/` 裡只要換成 `FakeOllama`，就能在**不開 GPU、不連網**的情況下數秒跑完 **33 個自動化測試**。
 
-### 2. 縱深防禦（Defense in Depth）：權限絕不只靠 Prompt
-當機器人開放給朋友使用或加入群組時，千萬不能只在系統提示詞寫「請不要幫別人看電腦檔案」。專案採用**程式碼層三道防線**：
-1. `ToolRegistry.schemas(is_admin=False)`：訪客與群組情境直接不提供高權限工具清單，模型根本看不到它們。
+### 2. 縱深防禦（Defense in Depth）：權限與目錄雙重隔離
+當機器人開放給朋友使用或加入群組時，千萬不能只在系統提示詞寫「請不要幫別人看電腦檔案」。專案採用**程式碼層多道防線**：
+1. `ToolRegistry.schemas(is_admin=False)`：訪客與群組情境直接不提供高權限本機讀寫、日誌調閱與長期記憶工具，模型根本看不到它們。
 2. `ToolRegistry.execute()`：執行前再次強制核對 `spec.admin_only and not ctx.is_admin`。
-3. 群組隔離：即使管理員本人在群組裡發話，也會關閉個人記憶與本機檔案工具，避免私人資料外洩到群組。
+3. 群組隔離與限流：即使管理員本人在群組發話，也只拿到非管理員工具組；訪客／群組產檔強制導向獨立 `exports/` 目錄，單次純文字提醒則嚴格限制為每人 3 筆 `notify` 模式（禁 `run_as_agent_prompt` 與重複 `cron`），且清單與取消操作嚴格依 `(target_id, user_id)` 隔離。
+4. 測試護身符：為方便管理員驗證訪客視角，設計僅存於記憶體、30 分鐘或重啟即自動復原的 `/guest` 切換指令（`/admin` 與 `/guest off` 永遠優先放行）。
 
 ### 3. 上下文視窗（Context Window）與速度的取捨
 在 8GB VRAM 顯卡上跑 4B 模型（`qwen3-vl:4b`），回覆速度與準確度高度依賴上下文管理：
-- 預設關閉思考模式（`OLLAMA_THINK=false`），一般對話回覆從十幾秒縮短至 1～2 秒。
+- 預設關閉思考模式（`OLLAMA_THINK=false`），一般對話回覆縮短至 1～2 秒。
 - 執行 `/s` 連網搜尋時，給 AI 當輪閱讀的是完整新聞摘要，但**存進資料庫歷史紀錄的只有簡短 `/s 關鍵字`**，避免幾千字原始網頁塞爆下一輪對話視窗造成失憶或串題。
-- 設定 `OLLAMA_KEEP_ALIVE=5m`：聊天時熱駐 GPU 享受秒回，閒置 5 分鐘自動釋放 VRAM。
+- 排程到點推播採「**閒置 AI 潤飾＋忙碌即時句庫**」混合設計：確認 GPU 無對話執行中時才在 22 秒內請模型現場寫關心附註，忙線或逾時立刻無縫切回貼心句庫。
 
 ### 4. 非同步併發安全（Per-Session `asyncio.Lock`）
 如果同一個聊天室在 1 秒內連發兩句訊息，兩個協程同時讀寫對話歷史會互相覆蓋。透過 `self._get_lock(session_id)` 為每個聊天室配置獨立鎖，做到**同一聊天室依序處理、不同聊天室互不阻塞**。
 
-### 5. 工具的「副作用資料通道」（Side-channel in `ToolContext`）
-工具函式的標準回傳是給 LLM 讀的文字，但「搜圖／搜 GIF」需要把驗證過的安全圖片網址交給 LINE 發送原生圖片或影片。因此在 `ToolContext` 上設計了 `pending_images` 與 `pending_gifs` 清單，讓工具把 URL 暫存進去，待整輪對話結束後由平台 Adapter 統一送出。
+### 5. 副作用通道（`pending_images` / `pending_links`）與確定性護欄
+工具函式的標準回傳是給 LLM 讀的文字，但搜圖、GIF 與限時下載卡片都透過 `ToolContext` 副作用欄位由程式直接組成輸出——避免 4B 模型誤改、複述或自己編造網址／排程狀態。針對「假連結、假已設定提醒、誤報達上限、寫檔字數過短、重複呼叫排程」皆在 Python 迴圈層加入攔截與單次退回校正。
 
 ---
 
-## 三、實戰踩坑與除錯紀錄（最值錢的 8 個經驗）
+## 三、實戰踩坑與除錯紀錄（最值錢的 12 個經驗）
 
 | # | 遇到的現象 | 真正原因 | 解法與學到的工程觀念 |
 | :-: | :--- | :--- | :--- |
@@ -89,12 +91,16 @@ LINE、Discord、Telegram 三個平台的 SDK 寫法截然不同。我把平台�
 | 5 | `pytest` 在受限沙盒裡跑 asyncio 卡死 | Windows 沙盒環境阻擋 loopback `socketpair` | 設定 `asyncio_default_fixture_loop_scope` 並區分測試執行環境。**觀念**：先分清是「程式 Bug」還是「環境限制」 |
 | 6 | 重啟腳本時 ngrok 報 `ERR_NGROK_334` 或 4040 埠被擋 | Windows Hyper-V 保留埠佔用 4040；重複啟動會搶同一個固定網域 | 透過 `ngrok_noweb.yml` 關掉 inspector 並於腳本偵測既有進程。**觀念**：維運腳本要追求**冪等性（Idempotent）** |
 | 7 | 電腦有多個 Python 版本，`.venv` 建到舊版 3.9 | 系統 `PATH` 排序舊版在前 | 顯式指定 Python 3.12 絕對路徑建立虛擬環境。**觀念**：永遠明確鎖定直譯器路徑 |
-| 8 | 公開推送 GitHub 的敏感資訊防護 | `.env`、對話 `logs/`、個人網域與 User ID 不可外流 | 嚴格 `.gitignore` + 每次 push 前必跑 `git status` 與 `git diff --cached` 掃描 + noreply commit email |
+| 8 | 公開推送 GitHub 的敏感資訊防護 | `.env`、對話 `logs/`、`exports/`、個人網域與 User ID 不可外流 | 嚴格 `.gitignore` + 每次 push 前必跑 `git status` 與 `git diff` 關鍵字掃描 + noreply commit email |
+| 9 | 4B 模型假裝呼叫工具（「假網址／假提醒／誤報額滿」） | 模型偷懶沒叫工具就自己編出 `404` 連結、假提醒 ID 或照抄歷史「已達上限」 | 在 `agent.py` 建立正則攔截退回機制、遮罩歷史 `/temp/` Token，並改由程式直接輸出 `pending_links` 與資料庫即時清單。**觀念**：小參數模型必配「確定性程式護欄」 |
+| 10 | 限時下載連結點進去看一次就失效 | 通訊軟體預覽爬蟲（`line-poker` 等）先抓標題消耗次數，加上檔案預設同路徑會覆蓋原檔 | 針對預覽爬蟲放行不計次、提供 HTML 預覽引導頁，放寬 5 分鐘 5／20 次領取，寫檔一律自動加日期時間後綴保留原檔。**觀念**：設計真實手機端操作路徑要測實際瀏覽器流程 |
+| 11 | Windows 重開機後 Port 8000 綁定失敗 | Hyper-V／WinNAT 會隨機動態保留 `7938-8037` 區段，導致 `WinError 10013` | 啟動腳本改用實際 `socket.bind()` 測試可用埠，被佔用自動改走 `18000+` 並動態生成 ngrok 轉發設定。**觀念**：Win32 端口可用性不能只看 `netstat` |
+| 12 | 群組查詢提醒露出私訊排程、現場 AI 潤飾拉長排隊 | 清單只濾 `user_id` 會讓私訊任務出現在群組；推播若等忙線 GPU 會阻塞聊天 | 群組清單嚴格限定 `target_id == group_id`；推播僅在 GPU 閒置時跑 AI 潤飾，否則秒切貼心句庫並固定由程式寫入第一行標題與 ID。**觀念**：權限邊界與降級路徑必須寫死在程式邏輯裡 |
 
 ---
 
 ## 四、後續迭代方向
 
+- [x] 完成 `v0.6.0` 文件重點整理、`Dockerfile` / `docker-compose.yml` 可攜部署與公開安全產檔／單次提醒功能並推送 GitHub。
 - [ ] 在 `/status` 整合 LINE Messaging API `/v2/bot/message/quota/consumption`，即時查看當月主動推播（Push）剩餘額度。
-- [ ] 將 `v0.6.0` 文件重點整理功能完成版本標記並發布至 GitHub。
-- [ ] 持續以「小步提交＋單元測試＋架構複盤」的方式迭代每個新功能。
+- [ ] 持續以「小步提交＋單元測試＋護欄驗證」的方式打磨本機小模型使用體驗。
