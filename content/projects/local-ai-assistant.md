@@ -8,7 +8,7 @@ order: 1
 highlight: "Ollama + LINE / Discord / TG"
 role: "系統架構設計 & 全端實作"
 github: "https://github.com/CC-D-Y/local-ai-assistant"
-summary: "以本機 Ollama 視覺語言模型為核心打造的私有 AI 助理，支援 LINE、Discord 與 Telegram。具備工具呼叫護欄、即時新聞檢索、看圖與檔案整理、訪客隔離匯出（exports/）、群組單次混合式提醒、Docker 部署與 33 項 pytest 自動化測試。"
+summary: "以本機 Ollama 視覺語言模型為核心打造的私有 AI 助理，支援 LINE、Discord 與 Telegram。具備工具呼叫護欄、即時新聞檢索、看圖與檔案整理、訪客隔離匯出（exports/）、群組單次混合式提醒、AI × Web 團體旅遊分帳網頁系統、Docker 部署與 37 項 pytest 自動化測試。"
 tags:
   - Python
   - Ollama
@@ -25,7 +25,7 @@ metrics:
   - label: "多模態能力"
     value: "看圖 + PDF/Office"
   - label: "自動化測試"
-    value: "33 pytest 全數通過"
+    value: "37 pytest 全數通過"
 ---
 
 ## 背景與痛點
@@ -49,6 +49,9 @@ flowchart TD
     AG <--> TR["ToolRegistry (工具箱)<br/>新聞檢索 · 搜圖/GIF · workspace · exports · 排程"]
     AG <--> DB["MemoryStore (SQLite)<br/>對話歷史 · 長期記憶 · 排程設定"]
     TL["TempLinkStore (/temp/file/*)<br/>限時多次下載與線上檢視"] --> A
+    SP["SplitBillService + split_web.py<br/>/split/{token} 團體分帳 Web App"] <--> A
+    SP <--> DB
+    TR <--> SP
     SC["TaskScheduler (APScheduler)<br/>閒置 AI 潤飾 + 忙碌句庫備援"] --> DB
     SC --> A
 ```
@@ -79,8 +82,25 @@ flowchart TD
 - **繁體中文雙向一致**：透過 OpenCC（`s2tw`）統一將聊天回覆與寫出／匯出的 `.txt`／`.md`／`.csv`／`.html` 檔案轉為台灣繁體中文，並過濾連續重複顏文字。
 - **智慧群組互動**：平時不插嘴，靜默記錄最近 16 則帶發言者暱稱的群組上下文；僅在被 `@標記`、開頭喊喚醒詞或輸入指令（如 `/提醒`、`/取消 1`）時回覆，並內建冷卻與 `/quiet`、`/wake`、`/leave` 控制。
 
-### 5. 自動化測試、可攜式容器與維運對帳
-- 利用依賴注入替換假物件（Fake Ollama / Temp SQLite），撰寫 **33 項 `pytest` 單元與整合測試**，涵蓋護欄攔截、沙盒與 `exports/` 隔離、`/guest` 切換、LINE 排版與排程生命週期，不需 GPU 即可在數秒內完成驗證。
+### 5. AI 對話 × 互動式 Web App 混合架構：團體旅遊分帳系統
+除了純文字對話，我也為群組出遊場景在同一個 FastAPI 服務與 SQLite 上打造了免登入的互動分帳網頁系統（`split_bill.py`、`split_web.py`、`tools/ledger_tools.py`）：
+- **零 GPU 指令與自然語言雙入口**：在 LINE 輸入 `/帳本`、`/結算` 或 `/開新帳本` 可直接秒開專屬手機網頁；也能直接在群組對話用自然語言由 `add_split_expense`（`admin_only=False`）寫入同一份資料庫。
+- **精準演算法與結算規則**：採用最大餘額法處理均分／指定金額／比例份數的整數餘額，確保加總零誤差；透過貪婪演算法簡化最少轉帳路徑（最多 $N-1$ 筆），並於前後端強制**僅限收款方本人確認核銷**，避免欠款人單方消帳。
+- **協作防誤刪與視覺化設計**：內建預設暖色暗黑介面（可日夜切換）、零外部 CDN 的純 SVG 消費圓餅圖、多幣別匯率記憶、**「成員小群組」（如一車／二車）一鍵選分母仍可微調**；為防止多人共編亂改，結合 **瀏覽器裝置代碼（`#xxxx`）＋成員選填 4 碼 SHA-256 PIN 鎖定**、**刪除／修改快照雙重確認還原**、**有紀錄帳本強制 24 小時冷卻與全員終止橫幅**，並支援 Excel 相容 UTF-8 BOM CSV 與完整 JSON 下載備份。
+
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:16px; margin:20px 0;">
+  <figure class="dark-shot" style="margin:0;">
+    <img src="/assets/local-ai-assistant/split-add.png" alt="旅遊分帳網頁手機版記帳介面與一車二車小群組快選" style="max-height:520px; width:auto;" />
+    <figcaption>圖 1：暖色暗黑手機介面 — 支援外幣記帳、「一車／二車」小群組一鍵帶入分母與自由微調</figcaption>
+  </figure>
+  <figure class="dark-shot" style="margin:0;">
+    <img src="/assets/local-ai-assistant/split-settle.png" alt="旅遊分帳結算畫面、收款確認與 SVG 消費圓餅圖" style="max-height:520px; width:auto;" />
+    <figcaption>圖 2：最少轉帳結算（僅限收款方本人確認核銷）、SVG 消費圓餅圖與 CSV／JSON 離線備份</figcaption>
+  </figure>
+</div>
+
+### 6. 自動化測試、可攜式容器與維運對帳
+- 利用依賴注入替換假物件（Fake Ollama / Temp SQLite），撰寫 **37 項 `pytest` 單元與 FastAPI ASGI 整合測試**，涵蓋護欄攔截、沙盒與 `exports/` 隔離、`/guest` 切換、LINE 排版、排程生命週期、分帳演算法、PIN 驗證、收款確認與 24 小時刪除冷卻，不需 GPU 即可在數秒內完成驗證。
 - 提供 `Dockerfile` 與 `docker-compose.yml` 支援跨機部署；在 Windows 端提供自動閃避 Hyper-V 保留埠（如 Port 8000 被保留時自動改用 18000+）與同步 ngrok 通道的冪等啟動腳本，並將所有生效排程與觸發紀錄即時同步至人名／群組名可讀的 `logs/scheduled_reminders.log` 方便除錯對帳。
 
 ---

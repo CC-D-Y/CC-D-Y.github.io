@@ -44,7 +44,9 @@ flowchart TD
 | `app.py` | 組裝工廠 | 建立資料庫、歸檔器、Ollama、排程器、工具箱與 Agent 並接線 |
 | `agent.py` | 核心大腦 | 對話排隊鎖、斜線指令、ReAct 工具呼叫迴圈、權限與輸出後處理 |
 | `ollama_client.py` | 模型客戶端 | 非同步呼叫本機 Ollama `/api/chat`，處理逾時與相容降級 |
-| `memory.py` | 資料庫層 | 操作 SQLite：對話歷史、長期記憶、KV 設定與排程任務 |
+| `memory.py` | 資料庫層 | 操作 SQLite：對話歷史、長期記憶、KV 設定、排程與分帳資料表 |
+| `split_bill.py` | 分帳引擎 | 整數餘額分攤、貪婪最少轉帳結算、快照還原、PIN 防冒名與 24h 刪除冷卻 |
+| `split_web.py` | 分帳網頁 UI | 零外部套件 SPA（預設暖色深色模式、純 SVG 圓餅圖、小群組快捷選分母） |
 | `scheduler.py` | 鬧鐘管家 | 用 `APScheduler` 管理單次／週期推播、閒置 AI 潤飾與 `scheduled_reminders.log` 對帳 |
 | `temp_links.py` | 限時連結室 | 產生隨機 Token 支援 5 分鐘多次下載／線上閱讀，防通訊軟體預覽爬蟲扣次 |
 | `archive.py` | 歸檔員 | 按平台／使用者／群組與日期（`YYYY-MM-DD.log`）靜默留存紀錄與多媒體 |
@@ -57,7 +59,7 @@ flowchart TD
 ## 二、核心設計思維拆解（架構與護欄演進）
 
 ### 1. 轉接器模式（Adapter）＋ 依賴注入（DI）
-LINE、Discord、Telegram 三個平台的 SDK 寫法截然不同。我把平台差異全部封裝在 `adapters/` 底下，核心 `AssistantAgent` 只認抽象介面。同時在 `app.py` 透過建構子把 `OllamaClient`、`MemoryStore`、`ToolRegistry` 注入進去——這讓我在 `tests/` 裡只要換成 `FakeOllama`，就能在**不開 GPU、不連網**的情況下數秒跑完 **33 個自動化測試**。
+LINE、Discord、Telegram 三個平台的 SDK 寫法截然不同。我把平台差異全部封裝在 `adapters/` 底下，核心 `AssistantAgent` 只認抽象介面。同時在 `app.py` 透過建構子把 `OllamaClient`、`MemoryStore`、`ToolRegistry` 注入進去——這讓我在 `tests/` 裡只要換成 `FakeOllama`，就能在**不開 GPU、不連網**的情況下數秒跑完 **37 個自動化測試**（包含 FastAPI `/split/*` 全流程 ASGI 整合測試）。
 
 ### 2. 縱深防禦（Defense in Depth）：權限與目錄雙重隔離
 當機器人開放給朋友使用或加入群組時，千萬不能只在系統提示詞寫「請不要幫別人看電腦檔案」。專案採用**程式碼層多道防線**：
@@ -102,5 +104,6 @@ LINE、Discord、Telegram 三個平台的 SDK 寫法截然不同。我把平台�
 ## 四、後續迭代方向
 
 - [x] 完成 `v0.6.0` 文件重點整理、`Dockerfile` / `docker-compose.yml` 可攜部署與公開安全產檔／單次提醒功能並推送 GitHub。
-- [ ] 在 `/status` 整合 LINE Messaging API `/v2/bot/message/quota/consumption`，即時查看當月主動推播（Push）剩餘額度。
+- [x] 新增 `/額度`（`/quota`）指令整合 LINE Messaging API `/v2/bot/message/quota/consumption`，即時查看當月主動推播（Push）剩餘額度。
+- [x] 擴充 FastAPI 團體旅遊分帳網頁系統（多幣別整數結算、收款方確認核銷、4 碼 PIN ＋裝置碼防冒名、修改／刪除快照還原、24 小時刪除冷卻＋全員終止橫幅與小群組快選）。
 - [ ] 持續以「小步提交＋單元測試＋護欄驗證」的方式打磨本機小模型使用體驗。
