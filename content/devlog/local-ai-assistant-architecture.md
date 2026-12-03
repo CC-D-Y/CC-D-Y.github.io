@@ -59,7 +59,7 @@ flowchart TD
 ## 二、核心設計思維拆解（架構與護欄演進）
 
 ### 1. 轉接器模式（Adapter）＋ 依賴注入（DI）
-LINE、Discord、Telegram 三個平台的 SDK 寫法截然不同。我把平台差異全部封裝在 `adapters/` 底下，核心 `AssistantAgent` 只認抽象介面。同時在 `app.py` 透過建構子把 `OllamaClient`、`MemoryStore`、`ToolRegistry` 注入進去——這讓我在 `tests/` 裡只要換成 `FakeOllama`，就能在**不開 GPU、不連網**的情況下數秒跑完 **37 個自動化測試**（包含 FastAPI `/split/*` 全流程 ASGI 整合測試）。
+LINE、Discord、Telegram 三個平台的 SDK 寫法截然不同。我把平台差異全部封裝在 `adapters/` 底下，核心 `AssistantAgent` 只認抽象介面。同時在 `app.py` 透過建構子把 `OllamaClient`、`MemoryStore`、`ToolRegistry` 注入進去——這讓我在 `tests/` 裡只要換成 `FakeOllama`，就能在**不開 GPU、不連網**的情況下數秒跑完 **43 個自動化測試**（包含 FastAPI `/split/*`、`/guide` 全流程 ASGI 整合測試）。
 
 ### 2. 縱深防禦（Defense in Depth）：權限與目錄雙重隔離
 當機器人開放給朋友使用或加入群組時，千萬不能只在系統提示詞寫「請不要幫別人看電腦檔案」。專案採用**程式碼層多道防線**：
@@ -98,6 +98,8 @@ LINE、Discord、Telegram 三個平台的 SDK 寫法截然不同。我把平台�
 | 10 | 限時下載連結點進去看一次就失效 | 通訊軟體預覽爬蟲（`line-poker` 等）先抓標題消耗次數，加上檔案預設同路徑會覆蓋原檔 | 針對預覽爬蟲放行不計次、提供 HTML 預覽引導頁，放寬 5 分鐘 5／20 次領取，寫檔一律自動加日期時間後綴保留原檔。**觀念**：設計真實手機端操作路徑要測實際瀏覽器流程 |
 | 11 | Windows 重開機後 Port 8000 綁定失敗 | Hyper-V／WinNAT 會隨機動態保留 `7938-8037` 區段，導致 `WinError 10013` | 啟動腳本改用實際 `socket.bind()` 測試可用埠，被佔用自動改走 `18000+` 並動態生成 ngrok 轉發設定。**觀念**：Win32 端口可用性不能只看 `netstat` |
 | 12 | 群組查詢提醒露出私訊排程、現場 AI 潤飾拉長排隊 | 清單只濾 `user_id` 會讓私訊任務出現在群組；推播若等忙線 GPU 會阻塞聊天 | 群組清單嚴格限定 `target_id == group_id`；推播僅在 GPU 閒置時跑 AI 潤飾，否則秒切貼心句庫並固定由程式寫入第一行標題與 ID。**觀念**：權限邊界與降級路徑必須寫死在程式邏輯裡 |
+| 13 | LINE 免費灰盾帳號無法呼叫 `get_group_members_ids` | LINE 官方限制僅已驗證商業帳號（藍盾）或進階帳號可用；未驗證帳號會回 403 | 實作一次試探（403 即快取略過）搭配免費 `get_group_member_count` 人數核對，並從 Webhook `UserMentionee`（`@標記` 潛水友）、貼圖與影音事件補捉成員。**觀念**：設計須尊重免費平台權限邊界並提供降級補救 |
+| 14 | Python `f"""..."""` 內嵌 JS 正則 `\n` 轉義造成整頁卡死 | `.split(/[,，、\n]+/)` 在非 raw Python 字串中被解析成實體換行，使瀏覽器報 JS `SyntaxError` | 雙重轉義為 `\\n` 並新增 `pytest` 檢查渲染後 `<script>` 無斷行正則與控制字元；後續 `guide_web.py` 改用 `r"""..."""`＋佔位符替換根除。**觀念**：跨語言字串嵌套必做生成物語法驗證 |
 
 ---
 
@@ -105,5 +107,6 @@ LINE、Discord、Telegram 三個平台的 SDK 寫法截然不同。我把平台�
 
 - [x] 完成 `v0.6.0` 文件重點整理、`Dockerfile` / `docker-compose.yml` 可攜部署與公開安全產檔／單次提醒功能並推送 GitHub。
 - [x] 新增 `/額度`（`/quota`）指令整合 LINE Messaging API `/v2/bot/message/quota/consumption`，即時查看當月主動推播（Push）剩餘額度。
-- [x] 擴充 FastAPI 團體旅遊分帳網頁系統（多幣別整數結算、收款方確認核銷、4 碼 PIN ＋裝置碼防冒名、修改／刪除快照還原、24 小時刪除冷卻＋全員終止橫幅與小群組快選）。
+- [x] 擴充 FastAPI 團體旅遊分帳網頁系統（多幣別結算、轉帳通知與收款核銷／退回、4 碼 PIN ＋裝置碼防冒名、快照還原、小群組快選與群內潛水成員自動捕捉）。
+- [x] 發佈 `v0.8.0` 與獨立訪客圖文教學靜態站（[Kitsune](https://cc-d-y.github.io/kitsune/)），採手機優先分頁式介面與預設深色主題。
 - [ ] 持續以「小步提交＋單元測試＋護欄驗證」的方式打磨本機小模型使用體驗。
